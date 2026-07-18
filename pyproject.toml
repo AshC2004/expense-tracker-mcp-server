@@ -1,0 +1,14 @@
+[project]
+name = "expense-tracker-mcp-server"
+version = "0.1.0"
+description = "A Model Context Protocol server for tracking personal expenses and wallet balance via SQLite"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "fastmcp>=2.14.4",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0.0",
+]
