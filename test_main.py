@@ -26,13 +26,32 @@ def test_add_expense_rejects_bad_date(app):
         app.add_expense.fn("15-01-2026", 250.0, "food")
 
 
-def test_add_expense_rejects_zero_amount(app):
-    with pytest.raises(ValueError, match="amount must be non-zero"):
+def test_add_expense_rejects_non_positive_amount(app):
+    with pytest.raises(ValueError, match="finite positive"):
         app.add_expense.fn("2026-01-15", 0, "food")
+    with pytest.raises(ValueError, match="finite positive"):
+        app.add_expense.fn("2026-01-15", -5.0, "food")
+
+
+def test_add_expense_rejects_nan_and_inf(app):
+    with pytest.raises(ValueError, match="finite positive"):
+        app.add_expense.fn("2026-01-15", float("nan"), "food")
+    with pytest.raises(ValueError, match="finite positive"):
+        app.add_expense.fn("2026-01-15", float("inf"), "food")
+
+
+def test_add_expense_rejects_unknown_category(app):
+    with pytest.raises(ValueError, match="unknown category"):
+        app.add_expense.fn("2026-01-15", 100.0, "fodo")
+
+
+def test_add_expense_rejects_unknown_subcategory(app):
+    with pytest.raises(ValueError, match="unknown subcategory"):
+        app.add_expense.fn("2026-01-15", 100.0, "food", "groceriesx")
 
 
 def test_add_expense_rejects_empty_category(app):
-    with pytest.raises(ValueError, match="category is required"):
+    with pytest.raises(ValueError, match="unknown category"):
         app.add_expense.fn("2026-01-15", 100.0, "")
 
 
@@ -61,3 +80,37 @@ def test_get_and_set_balance(app):
     result = app.set_balance.fn(5000.0)
     assert result["new_balance"] == 5000.0
     assert app.get_balance.fn()["balance"] == 5000.0
+
+
+def test_set_balance_rejects_negative_and_nan(app):
+    with pytest.raises(ValueError, match="finite non-negative"):
+        app.set_balance.fn(-1.0)
+    with pytest.raises(ValueError, match="finite non-negative"):
+        app.set_balance.fn(float("nan"))
+
+
+def test_float_sums_are_exact_in_paise(app):
+    # 0.1 + 0.2 must total exactly 0.3, not 0.30000000000000004
+    app.add_expense.fn("2026-01-01", 0.1, "food")
+    app.add_expense.fn("2026-01-02", 0.2, "food")
+    summary = app.summarize.fn("2026-01-01", "2026-01-31")
+    assert summary[0]["total_amount"] == 0.3
+
+
+def test_old_real_schema_migrates_to_paise(app):
+    import sqlite3
+    from contextlib import closing
+
+    with closing(sqlite3.connect(app.DB_PATH)) as conn, conn:
+        conn.execute("DROP TABLE expenses")
+        conn.execute("DROP TABLE wallet")
+        conn.execute(
+            "CREATE TABLE expenses(id INTEGER PRIMARY KEY, date TEXT, amount REAL, "
+            "category TEXT, subcategory TEXT DEFAULT '', note TEXT DEFAULT '')"
+        )
+        conn.execute("CREATE TABLE wallet(id INTEGER PRIMARY KEY, balance REAL)")
+        conn.execute("INSERT INTO expenses(date, amount, category) VALUES ('2026-01-01', 12.34, 'food')")
+        conn.execute("INSERT INTO wallet(id, balance) VALUES (1, 50.55)")
+    app.init_db()
+    assert app.list_expenses.fn("2026-01-01", "2026-01-31")[0]["amount"] == 12.34
+    assert app.get_balance.fn()["balance"] == 50.55
