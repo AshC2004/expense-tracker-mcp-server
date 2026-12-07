@@ -4,11 +4,11 @@ A Model Context Protocol (MCP) server for tracking personal expenses and wallet 
 
 ## Features
 
-- Log expenses with date, amount, category, subcategory, and note
+- Log expenses with date, amount, category, subcategory, and note — categories and subcategories are validated against the taxonomy
 - List expenses within a date range
-- Summarize spending by category over a date range
-- Track and update a wallet balance
-- A predefined category/subcategory taxonomy exposed as an MCP resource
+- Summarize spending by category over a date range — amounts stored as integer paise, so totals are exact
+- Track a wallet balance, maintained separately via `set_balance` (expenses do not deduct from it)
+- Amounts must be finite and positive; balances finite and non-negative
 
 ## Tools
 
@@ -20,7 +20,7 @@ A Model Context Protocol (MCP) server for tracking personal expenses and wallet 
 | `get_balance()` | Read the current wallet balance |
 | `set_balance(amount)` | Set the wallet balance |
 
-All dates use `YYYY-MM-DD` format and are validated on input.
+All dates use `YYYY-MM-DD` format and are validated on input. Categories/subcategories must exist in `categories.json`. Money is stored as integer paise (existing REAL-rupee databases are migrated automatically on startup).
 
 ## Resources
 
